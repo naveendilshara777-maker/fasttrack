@@ -1,0 +1,2421 @@
+<!DOCTYPE html>
+<html lang="si">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#2563EB" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="FastTrack" />
+  <title>FastTrack | සතියේ වැඩ සැලැස්ම</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Firebase SDK (Compat for clean single-file GitHub Pages use) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <style>
+    :root {
+      --primary: #2563EB;
+      --primary-hover: #1D4ED8;
+      --primary-soft: #EFF6FF;
+      --primary-border: #BFDBFE;
+      --bg: #FFFFFF;
+      --surface: #F8FAFC;
+      --border: #E2E8F0;
+      --text: #0F172A;
+      --muted: #64748B;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: 'Inter', 'Noto Sans Sinhala', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background-color: #F8FAFC;
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .app-shell {
+      background-color: var(--bg);
+      min-height: 100vh;
+    }
+
+    @media (min-width: 640px) {
+      .app-shell {
+        min-height: calc(100vh - 2rem);
+        margin: 1rem auto;
+        border: 1px solid var(--border);
+        border-radius: 1.25rem;
+        box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.06);
+      }
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    .task-done-title {
+      text-decoration: line-through;
+      color: #94A3B8;
+    }
+
+    .check-btn {
+      transition: all 0.16s ease;
+    }
+    .check-btn:active {
+      transform: scale(0.92);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, 16px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .toast-anim {
+      animation: toastIn 0.22s ease-out;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell max-w-2xl mx-auto flex flex-col relative pb-24 sm:pb-6">
+    <!-- Header -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-100 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-2 rounded-t-[1.25rem]">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="calendar-check-2" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-semibold text-slate-900 leading-tight truncate">FastTrack</h1>
+          <p class="text-[11px] text-slate-500 leading-tight">සතියේ වැඩ සැලැස්ම</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Cloud Sync Pill -->
+        <button id="cloudStatusBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px] font-medium text-slate-600 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition">
+          <i data-lucide="cloud-off" id="cloudStatusIcon" class="w-3.5 h-3.5 text-slate-400"></i>
+          <span id="cloudStatusText" class="hidden sm:inline">Login</span>
+        </button>
+
+        <button id="notifToggleBtn" type="button" title="Notifications" class="relative p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 transition">
+          <i data-lucide="bell" class="w-4 h-4"></i>
+          <span id="notifDot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-blue-600"></span>
+        </button>
+
+        <button id="openAddModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span id="headerAddLabel" class="hidden sm:inline">වැඩක් එක් කරන්න</span>
+          <span class="sm:hidden">Add</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Desktop Top Navigation -->
+    <nav class="hidden sm:flex items-center gap-1 px-6 pt-3 border-b border-slate-100 overflow-x-auto no-scrollbar">
+      <button type="button" data-tab="week" class="tab-btn whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 border-blue-600 text-blue-600 flex items-center gap-1.5">
+        <i data-lucide="list-todo" class="w-4 h-4"></i>
+        සතිය (Week)
+      </button>
+      <button type="button" data-tab="papers" class="tab-btn whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+        <i data-lucide="trending-up" class="w-4 h-4"></i>
+        පේපර් ලකුණු
+      </button>
+      <button type="button" data-tab="review" class="tab-btn relative whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+        <i data-lucide="message-square-text" class="w-4 h-4"></i>
+        දවස් 3 රිවීව්
+        <span id="reviewDueBadgeDesk" class="hidden w-2 h-2 rounded-full bg-blue-600"></span>
+      </button>
+      <button type="button" data-tab="data" class="tab-btn whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5">
+        <i data-lucide="database" class="w-4 h-4"></i>
+        ඩේටා &amp; Settings
+      </button>
+    </nav>
+
+    <!-- Cloud Sign-in Reminder Strip (only shown when signed out) -->
+    <div id="signedOutBanner" class="hidden mx-4 sm:mx-6 mt-3 bg-blue-50 border border-blue-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0">
+        <i data-lucide="cloud" class="w-4 h-4 text-blue-600 shrink-0"></i>
+        <p class="text-[11px] text-blue-900 leading-snug">හැම device එකේම Auto-save වෙන්න <strong>FastTrack Cloud</strong> එකට login වෙන්න.</p>
+      </div>
+      <button id="bannerLoginBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition">
+        Login
+      </button>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 px-4 sm:px-6 py-4 space-y-4">
+      <!-- TAB 1: WEEK -->
+      <section id="view-week" class="space-y-4 animate-in">
+        <!-- Week Selector & Score Card -->
+        <div class="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-sm">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <button id="prevWeekBtn" type="button" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Previous week">
+              <i data-lucide="chevron-left" class="w-4 h-4"></i>
+            </button>
+            <div class="text-center min-w-0">
+              <div id="weekRangeLabel" class="text-sm font-semibold text-slate-900">Dec 28 – Jan 3</div>
+              <button id="jumpTodayBtn" type="button" class="text-[11px] text-blue-600 hover:underline font-medium">මේ සතිය (This Week)</button>
+            </div>
+            <button id="nextWeekBtn" type="button" class="p-1.5 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50" aria-label="Next week">
+              <i data-lucide="chevron-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex items-end justify-between gap-3 mb-2">
+            <div>
+              <div class="text-xs font-medium text-slate-500">සතියේ ලකුණු (Weekly Score)</div>
+              <div class="flex items-baseline gap-1 mt-0.5">
+                <span id="weeklyScoreValue" class="text-3xl sm:text-4xl font-bold text-blue-600 tracking-tight">0</span>
+                <span class="text-sm font-medium text-slate-400">/ 100</span>
+              </div>
+            </div>
+            <div class="text-right">
+              <div id="weeklyCompletedRatio" class="text-sm font-semibold text-slate-800">0 / 0 done</div>
+              <div id="weeklyScoreHint" class="text-[11px] text-slate-500">වැඩ එක් කරන්න</div>
+            </div>
+          </div>
+
+          <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+            <div id="weeklyProgressBar" class="h-full bg-blue-600 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+
+          <!-- 5 Category Mini Summary -->
+          <div id="categorySummaryGrid" class="grid grid-cols-5 gap-1.5 mt-4 pt-3 border-t border-slate-100"></div>
+        </div>
+
+        <!-- 3-Day Due Alert Banner -->
+        <div id="reviewAlertBanner" class="hidden bg-blue-50 border border-blue-200 rounded-xl p-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <i data-lucide="message-square-plus" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-blue-900">දවස් 3ක රිවීව් එකක් දාන්න වෙලාව හරි!</p>
+              <p id="reviewAlertText" class="text-[11px] text-blue-700 truncate">පහුගිය දවස් 3 කොහොමද කියලා පොඩි comment එකක් දාන්න.</p>
+            </div>
+          </div>
+          <button id="goToReviewBtn" type="button" class="shrink-0 px-3 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-medium hover:bg-blue-700 transition">
+            Comment
+          </button>
+        </div>
+
+        <!-- Upcoming: Today / Tomorrow / Day After -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500">ළඟදී තියෙන වැඩ (Upcoming)</h2>
+            <button id="clearDayFilterBtn" type="button" class="hidden text-xs text-blue-600 font-medium hover:underline">සියල්ල පෙන්වන්න</button>
+          </div>
+          <div id="upcomingCards" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- Filters -->
+        <div class="space-y-2">
+          <div id="categoryChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"></div>
+          <div class="flex items-center justify-between gap-2">
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg text-xs">
+              <button type="button" data-status="all" class="status-btn px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm">සියල්ල</button>
+              <button type="button" data-status="pending" class="status-btn px-2.5 py-1 rounded-md font-medium text-slate-600">ඉතිරි</button>
+              <button type="button" data-status="done" class="status-btn px-2.5 py-1 rounded-md font-medium text-slate-600">කළා</button>
+            </div>
+            <span id="visibleCountLabel" class="text-[11px] text-slate-500">0 items</span>
+          </div>
+        </div>
+
+        <!-- Task List -->
+        <div id="taskList" class="space-y-2"></div>
+
+        <!-- Sample Data Notice -->
+        <div id="sampleDataBanner" class="hidden bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-3">
+          <p class="text-[11px] text-slate-600">ඔයාට පහසුවෙන් බලාගන්න උදාහරණ වැඩ සහ ලකුණු ටිකක් දාලා තියෙන්නේ. ඔයාගේ දත්ත පටන් ගන්න ඒවා මකන්න පුළුවන්.</p>
+          <button id="clearSamplesBtn" type="button" class="shrink-0 text-[11px] font-semibold text-blue-600 hover:underline">Clear</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: PAPER MARKS -->
+      <section id="view-papers" class="hidden space-y-4 animate-in">
+        <!-- Subject Switcher -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-2xl">
+          <button type="button" data-subject="physics" class="subject-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-blue-600 shadow-sm transition">
+            Physics
+          </button>
+          <button type="button" data-subject="chemistry" class="subject-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 transition">
+            Chemistry
+          </button>
+          <button type="button" data-subject="maths" class="subject-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 transition">
+            Combined Maths
+          </button>
+        </div>
+
+        <!-- Stats + Line Chart Card -->
+        <div class="bg-white border border-blue-100 rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 id="paperSubjectHeading" class="text-base font-semibold text-slate-900">Physics</h2>
+                <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100">මාස 7 ප්ලෑන්</span>
+              </div>
+              <p id="paperStructureCaption" class="text-[11px] text-slate-500 mt-0.5">MCQ /50 · Structured /80 · Essay /120 (Doenets A/L)</p>
+            </div>
+            <button id="openPaperModalBtn" type="button" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition shadow-sm">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              ලකුණු දාන්න
+            </button>
+          </div>
+
+          <!-- KPI Strip -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-slate-50/80 border border-slate-100 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] font-medium text-slate-500">අන්තිම ලකුණ</div>
+              <div id="paperLatestStat" class="text-lg font-bold text-blue-600 mt-0.5">—</div>
+            </div>
+            <div class="bg-slate-50/80 border border-slate-100 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] font-medium text-slate-500">සාමාන්‍යය (Avg)</div>
+              <div id="paperAvgStat" class="text-lg font-bold text-slate-800 mt-0.5">—</div>
+            </div>
+            <div class="bg-slate-50/80 border border-slate-100 rounded-xl p-2.5 text-center">
+              <div class="text-[10px] font-medium text-slate-500">ඉහළම ලකුණ</div>
+              <div id="paperBestStat" class="text-lg font-bold text-slate-800 mt-0.5">—</div>
+            </div>
+          </div>
+
+          <!-- Series Filter Pills -->
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <div id="chartSeriesChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
+          </div>
+
+          <!-- Range Filter -->
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-500">ප්‍රගති රේඛාව (% ප්‍රතිශතයෙන්)</span>
+            <div class="inline-flex bg-slate-100 p-0.5 rounded-lg text-[10px]">
+              <button type="button" data-range="7m" class="range-btn px-2 py-0.5 rounded-md font-medium bg-white text-slate-900 shadow-sm">මාස 7</button>
+              <button type="button" data-range="all" class="range-btn px-2 py-0.5 rounded-md font-medium text-slate-600">සියල්ල</button>
+            </div>
+          </div>
+
+          <!-- Line Chart -->
+          <div id="chartWrap" class="relative h-60 w-full">
+            <canvas id="marksLineChart"></canvas>
+            <div id="chartEmptyState" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center bg-white/95 rounded-xl border border-dashed border-slate-200 px-4">
+              <i data-lucide="line-chart" class="w-6 h-6 text-blue-400 mb-1.5"></i>
+              <p class="text-xs font-medium text-slate-700">මේ තෝරපු කොටසට තාම ලකුණු නෑ</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">“ලකුණු දාන්න” button එකෙන් පළමු paper ලකුණු එක් කරන්න.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paper Scheme Helper Info -->
+        <div id="officialSchemeBox" class="bg-blue-50/60 border border-blue-100 rounded-2xl px-3.5 py-2.5 text-[11px] text-blue-900 leading-relaxed"></div>
+
+        <!-- Paper History List -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Save වුණු Paper ලකුණු</h3>
+            <span id="paperCountLabel" class="text-[11px] text-slate-500">0 papers</span>
+          </div>
+          <div id="paperList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 3-DAY REVIEW COMMENTS -->
+      <section id="view-review" class="hidden space-y-4 animate-in">
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-base font-semibold text-slate-900">දවස් 3ක රිවීව් Comments</h2>
+              <p class="text-xs text-slate-500 mt-0.5">පසුගිය දවස් 3 වැඩ කෙරුණු විදිහ (validity) ගැන YouTube comment එකක් වගේ ලියලා save කරන්න.</p>
+            </div>
+            <span id="daysSinceCommentBadge" class="shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100">Ready</span>
+          </div>
+
+          <form id="commentForm" class="space-y-2.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs text-slate-500">තත්ත්වය:</span>
+              <div id="moodSelector" class="flex items-center gap-1.5">
+                <button type="button" data-mood="good" class="mood-btn px-2.5 py-1 rounded-full text-xs border border-blue-600 bg-blue-50 text-blue-700 font-medium">හොඳයි</button>
+                <button type="button" data-mood="ok" class="mood-btn px-2.5 py-1 rounded-full text-xs border border-slate-200 text-slate-600 hover:bg-slate-50">සාමාන්‍යයි</button>
+                <button type="button" data-mood="low" class="mood-btn px-2.5 py-1 rounded-full text-xs border border-slate-200 text-slate-600 hover:bg-slate-50">අඩුයි</button>
+              </div>
+            </div>
+            <div class="flex items-start gap-2.5">
+              <div class="w-8 h-8 rounded-full bg-blue-600 text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">Me</div>
+              <div class="flex-1 space-y-2">
+                <textarea id="commentInput" rows="2" placeholder="පසුගිය දවස් 3 ගැන ඔයාගේ comment එක මෙතන ලියන්න..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 resize-none bg-white"></textarea>
+                <div class="flex items-center justify-between gap-2">
+                  <span id="commentStorageHint" class="text-[11px] text-slate-400">Cloud + Local Storage auto-save</span>
+                  <button type="submit" class="px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">
+                    Comment කරන්න
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">Save වුණු Comments</h3>
+            <span id="commentCountLabel" class="text-[11px] text-slate-500">0 comments</span>
+          </div>
+          <div id="commentList" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 4: DATA & SETTINGS -->
+      <section id="view-data" class="hidden space-y-4 animate-in">
+        <!-- Cloud Account Card -->
+        <div class="bg-white border border-blue-100 rounded-2xl p-4 space-y-3 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="cloud" class="w-4 h-4 text-blue-600"></i>
+                FastTrack Cloud Sync (Firebase)
+              </h2>
+              <p id="accountEmailLabel" class="text-xs text-slate-500 mt-0.5">දැනට login වෙලා නෑ. Login වුණාම හැම device එකේම auto-save වෙනවා.</p>
+            </div>
+            <span id="accountBadge" class="shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Offline</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="settingsLoginBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">
+              Login / Sign Up
+            </button>
+            <button id="syncNowBtn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-medium transition">
+              Sync Now
+            </button>
+            <button id="signOutBtn" type="button" class="hidden px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+              Sign Out
+            </button>
+          </div>
+        </div>
+
+        <!-- Notifications Card -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-semibold text-slate-900">Notifications (සිහිකැඳවීම්)</h2>
+              <p class="text-xs text-slate-500 mt-0.5">වැඩකට වෙලාවක් දුන්නම මේ browser එක open වෙලා තියෙන වෙලාවට alert එකක් එනවා.</p>
+            </div>
+            <span id="notifStatusBadge" class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Off</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="enableNotifBtn" type="button" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">
+              Notifications Enable කරන්න
+            </button>
+            <button id="testNotifBtn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+              Test Alert එකක් යවන්න
+            </button>
+          </div>
+        </div>
+
+        <!-- Backup / LocalStorage Transfer -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-900">Extra Backup (.json)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Cloud auto-save එකට අමතරව අවශ්‍ය නම් offline copy එකක් download / restore කරගන්න පුළුවන්.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="exportJsonBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-medium transition">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              Backup Download (.json)
+            </button>
+            <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium transition cursor-pointer">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+              Backup Restore කරන්න
+              <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Phone Setup Tip -->
+        <div class="bg-blue-50/70 border border-blue-100 rounded-2xl p-4 space-y-1.5">
+          <h3 class="text-xs font-semibold text-blue-900 flex items-center gap-1.5">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            Phone එකේ App එකක් වගේ දාගන්න විදිහ
+          </h3>
+          <ol class="text-xs text-blue-800 space-y-1 list-decimal list-inside">
+            <li>මේ <code class="bg-white/80 px-1 rounded">index.html</code> file එක GitHub Pages වල free upload කරන්න.</li>
+            <li>Phone එකේ Chrome / Safari එකෙන් ඒ link එක open කරලා Login වෙන්න.</li>
+            <li>Browser menu → <strong>Add to Home Screen</strong> ඔබන්න.</li>
+          </ol>
+        </div>
+
+        <!-- Reset Section -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-xs font-semibold text-slate-900">සියලු දත්ත මකන්න (Reset)</h3>
+            <p class="text-[11px] text-slate-500">Save වුණු වැඩ, paper ලකුණු සහ comments සියල්ල ඉවත් වේ.</p>
+          </div>
+          <button id="resetAllBtn" type="button" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-medium transition shrink-0">
+            Reset All
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 py-2 flex items-center justify-around">
+      <button type="button" data-tab="week" class="tab-btn-mob flex flex-col items-center gap-0.5 text-blue-600 px-3 py-1">
+        <i data-lucide="list-todo" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">සතිය</span>
+      </button>
+      <button type="button" data-tab="papers" class="tab-btn-mob flex flex-col items-center gap-0.5 text-slate-500 px-3 py-1">
+        <i data-lucide="trending-up" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">ලකුණු</span>
+      </button>
+      <button type="button" data-tab="review" class="tab-btn-mob relative flex flex-col items-center gap-0.5 text-slate-500 px-3 py-1">
+        <i data-lucide="message-square-text" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">දවස් 3</span>
+        <span id="reviewDueBadgeMob" class="hidden absolute top-0.5 right-2.5 w-2 h-2 rounded-full bg-blue-600"></span>
+      </button>
+      <button type="button" data-tab="data" class="tab-btn-mob flex flex-col items-center gap-0.5 text-slate-500 px-3 py-1">
+        <i data-lucide="database" class="w-5 h-5"></i>
+        <span class="text-[10px] font-medium">ඩේටා</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Firebase Auth Modal -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-2xl sm:rounded-2xl shadow-xl p-5 space-y-4 animate-in">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 id="authModalTitle" class="text-base font-semibold text-slate-900">FastTrack Cloud Login</h2>
+          <p class="text-xs text-slate-500 mt-0.5">ඕනම device එකකින් data sync කරන්න login වෙන්න.</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Mode Toggle -->
+      <div class="grid grid-cols-2 gap-1 bg-slate-100 p-1 rounded-xl text-xs">
+        <button type="button" id="authTabLogin" class="py-1.5 rounded-lg font-medium bg-white text-slate-900 shadow-sm">Login</button>
+        <button type="button" id="authTabSignup" class="py-1.5 rounded-lg font-medium text-slate-600">Create Account</button>
+      </div>
+
+      <form id="authForm" class="space-y-3">
+        <div>
+          <label for="authEmailInput" class="block text-xs font-medium text-slate-700 mb-1">Email</label>
+          <input id="authEmailInput" type="email" required placeholder="you@gmail.com" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+        </div>
+        <div>
+          <label for="authPassInput" class="block text-xs font-medium text-slate-700 mb-1">Password</label>
+          <input id="authPassInput" type="password" required minlength="6" placeholder="අවම අකුරු 6ක්" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+        </div>
+        <div id="authErrorMsg" class="hidden text-xs text-red-600 bg-red-50 border border-red-100 rounded-xl px-3 py-2"></div>
+        <button id="authSubmitBtn" type="submit" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition shadow-sm">
+          Login වෙන්න
+        </button>
+      </form>
+
+      <div class="flex items-center gap-2 text-[11px] text-slate-400">
+        <div class="flex-1 h-px bg-slate-200"></div>
+        <span>හෝ</span>
+        <div class="flex-1 h-px bg-slate-200"></div>
+      </div>
+
+      <button id="googleSignInBtn" type="button" class="w-full py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-medium flex items-center justify-center gap-2 transition">
+        <i data-lucide="log-in" class="w-4 h-4 text-blue-600"></i>
+        Google Account එකෙන් Login වෙන්න
+      </button>
+
+      <button id="skipAuthBtn" type="button" class="w-full text-[11px] text-slate-500 hover:text-slate-800 py-1">
+        දැනට Offline / Local විතරක් පාවිච්චි කරන්න
+      </button>
+    </div>
+  </div>
+
+  <!-- Add / Edit Task Modal -->
+  <div id="taskModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl p-5 space-y-4 animate-in">
+      <div class="flex items-center justify-between">
+        <h2 id="taskModalTitle" class="text-base font-semibold text-slate-900">වැඩක් එක් කරන්න</h2>
+        <button id="closeTaskModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="taskForm" class="space-y-3.5">
+        <input type="hidden" id="editTaskId" value="" />
+
+        <div>
+          <label for="taskTitleInput" class="block text-xs font-medium text-slate-700 mb-1">වැඩේ නම (Task Name) *</label>
+          <input id="taskTitleInput" type="text" required placeholder="උදා: Physics Class, 2023 Paper, HW #4" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">වර්ගය (Category)</label>
+          <div id="modalCategoryPicker" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="taskDateInput" class="block text-xs font-medium text-slate-700 mb-1">දිනය (Date) *</label>
+            <input id="taskDateInput" type="date" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+          </div>
+          <div>
+            <label for="taskTimeInput" class="block text-xs font-medium text-slate-700 mb-1">Reminder වෙලාව</label>
+            <input id="taskTimeInput" type="time" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button type="button" data-offset="0" class="quick-date-btn px-2.5 py-1 rounded-full text-[11px] bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 font-medium">අද</button>
+          <button type="button" data-offset="1" class="quick-date-btn px-2.5 py-1 rounded-full text-[11px] bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 font-medium">හෙට</button>
+          <button type="button" data-offset="2" class="quick-date-btn px-2.5 py-1 rounded-full text-[11px] bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 font-medium">අනිද්දා</button>
+          <button type="button" data-offset="3" class="quick-date-btn px-2.5 py-1 rounded-full text-[11px] bg-slate-100 hover:bg-blue-50 hover:text-blue-700 text-slate-600 font-medium">+3 දවස්</button>
+        </div>
+
+        <div>
+          <label for="taskNoteInput" class="block text-xs font-medium text-slate-700 mb-1">පොඩි සටහනක් (Optional Note)</label>
+          <input id="taskNoteInput" type="text" placeholder="උදා: Zoom link, page numbers..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+        </div>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button id="cancelTaskBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition">Cancel</button>
+          <button id="saveTaskBtn" type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition shadow-sm">Save කරන්න</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Paper Marks Modal -->
+  <div id="paperModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl shadow-xl p-5 space-y-4 animate-in max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h2 id="paperModalTitle" class="text-base font-semibold text-slate-900">Paper ලකුණු එක් කරන්න</h2>
+          <p id="paperModalSub" class="text-[11px] text-slate-500">Physics · Doenets Marking Structure</p>
+        </div>
+        <button id="closePaperModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="paperForm" class="space-y-3.5">
+        <input type="hidden" id="editPaperId" value="" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="paperNameInput" class="block text-xs font-medium text-slate-700 mb-1">Paper නම *</label>
+            <input id="paperNameInput" type="text" required placeholder="උදා: 2023 A/L, Full Paper 02" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+          </div>
+          <div>
+            <label for="paperDateInput" class="block text-xs font-medium text-slate-700 mb-1">දිනය *</label>
+            <input id="paperDateInput" type="date" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+          </div>
+        </div>
+
+        <div id="paperDynamicFields" class="space-y-3"></div>
+
+        <div id="paperCalcPreview" class="bg-blue-50/70 border border-blue-100 rounded-xl px-3.5 py-2.5 flex items-center justify-between">
+          <span class="text-xs font-medium text-blue-900">ගණනය කළ අවසන් ලකුණ</span>
+          <span id="paperCalcTotal" class="text-base font-bold text-blue-700">— / 100</span>
+        </div>
+
+        <div>
+          <label for="paperNoteInput" class="block text-xs font-medium text-slate-700 mb-1">සටහනක් (Optional)</label>
+          <input id="paperNoteInput" type="text" placeholder="උදා: අමාරු වුණු කොටස්..." class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+        </div>
+
+        <p class="text-[10px] text-slate-400">ඔයා ලිව්ව කොටස් වල ලකුණු විතරක් දාන්න පුළුවන් (හිස්ව තියන කොටස් අවශ්‍ය නැහැ).</p>
+
+        <div class="flex items-center gap-2 pt-1">
+          <button id="cancelPaperBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition">Cancel</button>
+          <button id="savePaperBtn" type="submit" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium transition shadow-sm">Save කරන්න</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-2xl shadow-xl p-5 space-y-4 animate-in">
+      <div class="space-y-1">
+        <h3 id="confirmTitle" class="text-sm font-semibold text-slate-900">Confirm</h3>
+        <p id="confirmMessage" class="text-xs text-slate-600"></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="confirmCancelBtn" type="button" class="flex-1 py-2 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50">නැහැ</button>
+        <button id="confirmOkBtn" type="button" class="flex-1 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-xs font-medium text-white">ඔව්, මකන්න</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-lg toast-anim flex items-center gap-2">
+    <i data-lucide="info" class="w-3.5 h-3.5 text-blue-400 shrink-0"></i>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'weekly_study_tracker_v1';
+
+      // FastTrack Firebase Configuration
+      const firebaseConfig = {
+        apiKey: "AIzaSyDUXCc0cn_PtKuMr9f6ky65NLTZ04r_njw",
+        authDomain: "fasttrack-d0eb9.firebaseapp.com",
+        projectId: "fasttrack-d0eb9",
+        storageBucket: "fasttrack-d0eb9.firebasestorage.app",
+        messagingSenderId: "374352898945",
+        appId: "1:374352898945:web:b2c4cc1dac4497f1425680",
+        measurementId: "G-2SWTLQ74ZR"
+      };
+
+      let fbAuth = null;
+      let fbDb = null;
+      let currentUser = null;
+      let unsubscribeSnapshot = null;
+      let applyingRemote = false;
+      let cloudSyncTimer = null;
+      let authMode = 'login';
+      let firebaseReady = false;
+
+      try {
+        if (typeof firebase !== 'undefined' && firebase.initializeApp) {
+          firebase.initializeApp(firebaseConfig);
+          fbAuth = firebase.auth();
+          fbDb = firebase.firestore();
+          firebaseReady = true;
+        }
+      } catch (e) {
+        firebaseReady = false;
+      }
+
+      const CATEGORIES = [
+        { id: 'class', label: 'Classes', si: 'ක්ලාසස්', icon: 'graduation-cap', short: 'Class' },
+        { id: 'paper', label: 'Papers', si: 'පේපර්ස්', icon: 'file-text', short: 'Paper' },
+        { id: 'paper_disc', label: 'Paper Disc.', si: 'පේපර් ඩිස්කෂන්', icon: 'play-circle', short: 'P.Disc' },
+        { id: 'homework', label: 'Homework', si: 'හෝම්වර්ක්', icon: 'book-open-check', short: 'HW' },
+        { id: 'hw_disc', label: 'HW Disc.', si: 'HW ඩිස්කෂන්', icon: 'message-circle', short: 'HW.D' }
+      ];
+
+      // Official Sri Lanka Department of Examinations (G.C.E. A/L) Structures
+      const SUBJECT_CONFIG = {
+        physics: {
+          name: 'Physics',
+          caption: 'MCQ /50 · Structured /80 · Essay /120 (Doenets A/L)',
+          schemeHtml: '<strong>Doenets A/L Physics:</strong> Paper I (MCQ) 50×1 = <strong>50</strong> · Paper II Part A (Structured) 4×20 = <strong>80</strong> · Part B (Essay) 4×30 = <strong>120</strong> (Paper II මුළු 200 ÷ 4 = <strong>50</strong>). අවසන් ලකුණ = I (50) + II (50) = <strong>100</strong>.',
+          seriesOptions: [
+            { id: 'total', label: 'Total /100' },
+            { id: 'mcq', label: 'MCQ' },
+            { id: 'structured', label: 'Structured' },
+            { id: 'essay', label: 'Essay' },
+            { id: 'all', label: 'සියල්ල (All)' }
+          ],
+          fields: [
+            { key: 'mcq', label: 'Paper I — MCQ', max: 50 },
+            { key: 'structured', label: 'Paper II (A) — Structured Essay', max: 80 },
+            { key: 'essay', label: 'Paper II (B) — Essay', max: 120 }
+          ]
+        },
+        chemistry: {
+          name: 'Chemistry',
+          caption: 'MCQ /50 · Structured /400 · Essay /600 (Doenets A/L)',
+          schemeHtml: '<strong>Doenets A/L Chemistry:</strong> Paper I (MCQ) 50×1 = <strong>50</strong> · Paper II Part A (Structured) 4×100 = <strong>400</strong> · Part B+C (Essay) 300+300 = <strong>600</strong> (Paper II මුළු 1000 ÷ 20 = <strong>50</strong>). අවසන් ලකුණ = I (50) + II (50) = <strong>100</strong>.',
+          seriesOptions: [
+            { id: 'total', label: 'Total /100' },
+            { id: 'mcq', label: 'MCQ' },
+            { id: 'structured', label: 'Structured' },
+            { id: 'essay', label: 'Essay' },
+            { id: 'all', label: 'සියල්ල (All)' }
+          ],
+          fields: [
+            { key: 'mcq', label: 'Paper I — MCQ', max: 50 },
+            { key: 'structured', label: 'Paper II (A) — Structured Essay', max: 400 },
+            { key: 'essay', label: 'Paper II (B+C) — Essay', max: 600 }
+          ]
+        },
+        maths: {
+          name: 'Combined Maths',
+          caption: 'Pure (I) Short /250 + Essay /750 · Applied (II) Short /250 + Essay /750',
+          schemeHtml: '<strong>Doenets A/L Combined Maths:</strong> Paper I (<strong>Pure</strong>) හා Paper II (<strong>Applied</strong>) දෙකටම Part A (කෙටි ප්‍රශ්න) 10×25 = <strong>250</strong> · Part B (රචනා) 5×150 = <strong>750</strong> → මුළු 1000 ÷ 10 = <strong>100</strong>. අවසන් ලකුණ = (Pure + Applied) ÷ 2 = <strong>100</strong>.',
+          seriesOptions: [
+            { id: 'total', label: 'Total /100' },
+            { id: 'pure', label: 'Pure (I)' },
+            { id: 'applied', label: 'Applied (II)' },
+            { id: 'short', label: 'Short Qs' },
+            { id: 'essay', label: 'Essay' },
+            { id: 'all', label: 'සියල්ල (All)' }
+          ],
+          groups: [
+            {
+              title: 'Paper I — Pure Maths (ශුද්ධ ගණිතය)',
+              fields: [
+                { key: 'pureA', label: 'Part A — Short Questions', max: 250 },
+                { key: 'pureB', label: 'Part B — Essay', max: 750 }
+              ]
+            },
+            {
+              title: 'Paper II — Applied Maths (ව්‍යවහාරික ගණිතය)',
+              fields: [
+                { key: 'appliedA', label: 'Part A — Short Questions', max: 250 },
+                { key: 'appliedB', label: 'Part B — Essay', max: 750 }
+              ]
+            }
+          ]
+        }
+      };
+
+      const MOODS = {
+        good: { label: 'හොඳයි', cls: 'bg-blue-50 text-blue-700 border-blue-200' },
+        ok: { label: 'සාමාන්‍යයි', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+        low: { label: 'අඩුයි', cls: 'bg-amber-50 text-amber-700 border-amber-200' }
+      };
+
+      // Date Helpers
+      function toYMD(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseYMD(str) {
+        const parts = str.split('-').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      function addDays(date, n) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() + n);
+        return d;
+      }
+
+      function getMonday(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        return d;
+      }
+
+      function formatShortDate(ymd) {
+        const d = parseYMD(ymd);
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+
+      function formatDayName(ymd) {
+        const today = toYMD(new Date());
+        const tomorrow = toYMD(addDays(new Date(), 1));
+        const dayAfter = toYMD(addDays(new Date(), 2));
+        if (ymd === today) return 'අද';
+        if (ymd === tomorrow) return 'හෙට';
+        if (ymd === dayAfter) return 'අනිද්දා';
+        const d = parseYMD(ymd);
+        return d.toLocaleDateString('en-US', { weekday: 'short' });
+      }
+
+      function formatDateTime(ts) {
+        const d = new Date(ts);
+        return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      }
+
+      function genId() {
+        return 'id_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function isNum(v) {
+        return typeof v === 'number' && !Number.isNaN(v);
+      }
+
+      function round1(n) {
+        return Math.round(n * 10) / 10;
+      }
+
+      function parseOptionalNum(val, max) {
+        if (val === '' || val === null || val === undefined) return null;
+        const n = Number(val);
+        if (Number.isNaN(n)) return null;
+        return Math.max(0, Math.min(max, n));
+      }
+
+      function calcPaperStats(subject, m) {
+        if (!m) return { total: null };
+        if (subject === 'physics') {
+          const mcq = isNum(m.mcq) ? m.mcq : null;
+          const str = isNum(m.structured) ? m.structured : null;
+          const ess = isNum(m.essay) ? m.essay : null;
+          const p2Raw = (str !== null && ess !== null) ? (str + ess) : null;
+          const p2Final = p2Raw !== null ? p2Raw / 4 : null;
+          const total = (mcq !== null && p2Final !== null) ? round1(mcq + p2Final) : null;
+          return {
+            mcqPct: mcq !== null ? round1((mcq / 50) * 100) : null,
+            structuredPct: str !== null ? round1((str / 80) * 100) : null,
+            essayPct: ess !== null ? round1((ess / 120) * 100) : null,
+            p2Final: p2Final !== null ? round1(p2Final) : null,
+            total
+          };
+        }
+        if (subject === 'chemistry') {
+          const mcq = isNum(m.mcq) ? m.mcq : null;
+          const str = isNum(m.structured) ? m.structured : null;
+          const ess = isNum(m.essay) ? m.essay : null;
+          const p2Raw = (str !== null && ess !== null) ? (str + ess) : null;
+          const p2Final = p2Raw !== null ? p2Raw / 20 : null;
+          const total = (mcq !== null && p2Final !== null) ? round1(mcq + p2Final) : null;
+          return {
+            mcqPct: mcq !== null ? round1((mcq / 50) * 100) : null,
+            structuredPct: str !== null ? round1((str / 400) * 100) : null,
+            essayPct: ess !== null ? round1((ess / 600) * 100) : null,
+            p2Final: p2Final !== null ? round1(p2Final) : null,
+            total
+          };
+        }
+        const pA = isNum(m.pureA) ? m.pureA : null;
+        const pB = isNum(m.pureB) ? m.pureB : null;
+        const aA = isNum(m.appliedA) ? m.appliedA : null;
+        const aB = isNum(m.appliedB) ? m.appliedB : null;
+
+        const pure = (pA !== null && pB !== null) ? round1((pA + pB) / 10) : null;
+        const applied = (aA !== null && aB !== null) ? round1((aA + aB) / 10) : null;
+        const total = (pure !== null && applied !== null) ? round1((pure + applied) / 2) : null;
+
+        let shortSum = 0, shortMax = 0;
+        if (pA !== null) { shortSum += pA; shortMax += 250; }
+        if (aA !== null) { shortSum += aA; shortMax += 250; }
+        const shortPct = shortMax > 0 ? round1((shortSum / shortMax) * 100) : null;
+
+        let essaySum = 0, essayMax = 0;
+        if (pB !== null) { essaySum += pB; essayMax += 750; }
+        if (aB !== null) { essaySum += aB; essayMax += 750; }
+        const essayPct = essayMax > 0 ? round1((essaySum / essayMax) * 100) : null;
+
+        return { pure, applied, purePct: pure, appliedPct: applied, shortPct, essayPct, total };
+      }
+
+      // Safe localStorage wrapper
+      function readStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function writeStorage(data) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        } catch (e) {
+          // Ignore storage error
+        }
+      }
+
+      function buildSamplePapers() {
+        const now = new Date();
+        const d1 = toYMD(addDays(now, -75));
+        const d2 = toYMD(addDays(now, -45));
+        const d3 = toYMD(addDays(now, -18));
+        const d4 = toYMD(addDays(now, -2));
+        return [
+          { id: genId(), subject: 'physics', name: 'Sample Paper 01', date: d1, note: 'උදාහරණ ලකුණු', sample: true, marks: { mcq: 29, structured: 42, essay: 58 } },
+          { id: genId(), subject: 'physics', name: 'Sample Paper 02', date: d2, note: '', sample: true, marks: { mcq: 34, structured: 50, essay: 70 } },
+          { id: genId(), subject: 'physics', name: 'Sample Paper 03', date: d3, note: '', sample: true, marks: { mcq: 38, structured: 58, essay: 84 } },
+          { id: genId(), subject: 'physics', name: 'Sample Paper 04', date: d4, note: 'Mechanics improved', sample: true, marks: { mcq: 41, structured: 62, essay: 92 } },
+
+          { id: genId(), subject: 'chemistry', name: 'Sample Paper 01', date: d1, note: 'උදාහරණ ලකුණු', sample: true, marks: { mcq: 27, structured: 210, essay: 310 } },
+          { id: genId(), subject: 'chemistry', name: 'Sample Paper 02', date: d2, note: '', sample: true, marks: { mcq: 32, structured: 255, essay: 365 } },
+          { id: genId(), subject: 'chemistry', name: 'Sample Paper 03', date: d3, note: '', sample: true, marks: { mcq: 37, structured: 290, essay: 420 } },
+
+          { id: genId(), subject: 'maths', name: 'Sample Paper 01', date: d1, note: 'උදාහරණ ලකුණු', sample: true, marks: { pureA: 145, pureB: 420, appliedA: 120, appliedB: 380 } },
+          { id: genId(), subject: 'maths', name: 'Sample Paper 02', date: d2, note: '', sample: true, marks: { pureA: 170, pureB: 495, appliedA: 150, appliedB: 440 } },
+          { id: genId(), subject: 'maths', name: 'Sample Paper 03', date: d3, note: '', sample: true, marks: { pureA: 195, pureB: 545, appliedA: 175, appliedB: 510 } }
+        ];
+      }
+
+      function buildSampleState() {
+        const today = new Date();
+        const t0 = toYMD(today);
+        const t1 = toYMD(addDays(today, 1));
+        const t2 = toYMD(addDays(today, 2));
+        return {
+          hasSamples: true,
+          tasks: [
+            { id: genId(), title: 'Combined Maths Class (සහභාගී වීම)', category: 'class', date: t0, time: '18:00', note: 'Live / Recording', done: true, notified: false, sample: true },
+            { id: genId(), title: 'Physics Past Paper 01', category: 'paper', date: t0, time: '', note: 'Timed 2h', done: false, notified: false, sample: true },
+            { id: genId(), title: 'Chemistry Paper Discussion', category: 'paper_disc', date: t1, time: '19:30', note: 'MCQ review', done: false, notified: false, sample: true },
+            { id: genId(), title: 'Weekly Maths Homework Set', category: 'homework', date: t1, time: '', note: 'Questions 1–10', done: false, notified: false, sample: true },
+            { id: genId(), title: 'Homework Discussion බැලීම', category: 'hw_disc', date: t2, time: '', note: 'Doubts note කරගන්න', done: false, notified: false, sample: true }
+          ],
+          comments: [
+            {
+              id: genId(),
+              text: 'උදාහරණ සටහන: මේ විදිහට හැම දවස් 3කට සැරයක්ම පහුගිය දවස් 3 ගැන කෙටි comment එකක් දාලා save කරගන්න පුළුවන්.',
+              mood: 'good',
+              createdAt: Date.now() - 4 * 24 * 60 * 60 * 1000,
+              sample: true
+            }
+          ],
+          papers: buildSamplePapers()
+        };
+      }
+
+      // App State
+      let persisted = readStorage();
+      if (!persisted || !Array.isArray(persisted.tasks) || !Array.isArray(persisted.comments)) {
+        persisted = buildSampleState();
+        writeStorage(persisted);
+      } else if (!Array.isArray(persisted.papers)) {
+        persisted.papers = buildSamplePapers();
+        writeStorage(persisted);
+      }
+
+      let state = {
+        activeTab: 'week',
+        weekStart: getMonday(new Date()),
+        selectedCategory: 'all',
+        selectedStatus: 'all',
+        selectedDay: null,
+        modalCategory: 'class',
+        selectedMood: 'good',
+        paperSubject: 'physics',
+        paperSeries: 'total',
+        paperRange: '7m',
+        syncStatus: 'offline'
+      };
+
+      let confirmCallback = null;
+      let toastTimer = null;
+      let marksChartInstance = null;
+
+      // Cloud Sync Functions
+      function getUserDocRef() {
+        if (!fbDb || !currentUser) return null;
+        return fbDb.collection('users').doc(currentUser.uid).collection('studyData').doc('main');
+      }
+
+      function updateCloudUI() {
+        const btn = document.getElementById('cloudStatusBtn');
+        const txt = document.getElementById('cloudStatusText');
+        const icon = document.getElementById('cloudStatusIcon');
+        const banner = document.getElementById('signedOutBanner');
+        const accEmail = document.getElementById('accountEmailLabel');
+        const accBadge = document.getElementById('accountBadge');
+        const loginBtn = document.getElementById('settingsLoginBtn');
+        const syncBtn = document.getElementById('syncNowBtn');
+        const outBtn = document.getElementById('signOutBtn');
+
+        if (!currentUser) {
+          btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-[11px] font-medium text-slate-600 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200 transition';
+          txt.textContent = 'Login';
+          icon.setAttribute('data-lucide', 'cloud-off');
+          icon.className = 'w-3.5 h-3.5 text-slate-400';
+          banner.classList.remove('hidden');
+          accEmail.textContent = 'දැනට login වෙලා නෑ. Login වුණාම හැම device එකේම auto-save වෙනවා.';
+          accBadge.textContent = 'Offline';
+          accBadge.className = 'shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+          loginBtn.classList.remove('hidden');
+          syncBtn.classList.add('hidden');
+          outBtn.classList.add('hidden');
+        } else {
+          banner.classList.add('hidden');
+          accEmail.textContent = `Logged in: ${currentUser.email || 'Google User'}`;
+          loginBtn.classList.add('hidden');
+          syncBtn.classList.remove('hidden');
+          outBtn.classList.remove('hidden');
+
+          if (state.syncStatus === 'saving') {
+            btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-[11px] font-medium text-blue-700 transition';
+            txt.textContent = 'Saving...';
+            icon.setAttribute('data-lucide', 'refresh-cw');
+            icon.className = 'w-3.5 h-3.5 text-blue-600 animate-spin';
+            accBadge.textContent = 'Saving';
+            accBadge.className = 'shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200';
+          } else if (state.syncStatus === 'error') {
+            btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-amber-200 bg-amber-50 text-[11px] font-medium text-amber-700 transition';
+            txt.textContent = 'Retry';
+            icon.setAttribute('data-lucide', 'cloud-off');
+            icon.className = 'w-3.5 h-3.5 text-amber-600';
+            accBadge.textContent = 'Retry';
+            accBadge.className = 'shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700';
+          } else {
+            btn.className = 'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-blue-200 bg-blue-50 text-[11px] font-medium text-blue-700 transition';
+            txt.textContent = 'Synced';
+            icon.setAttribute('data-lucide', 'cloud-check');
+            icon.className = 'w-3.5 h-3.5 text-blue-600';
+            accBadge.textContent = 'Synced';
+            accBadge.className = 'shrink-0 text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-600 text-white';
+          }
+        }
+        refreshIcons();
+      }
+
+      function pushToCloudImmediate() {
+        const ref = getUserDocRef();
+        if (!ref) return;
+        state.syncStatus = 'saving';
+        updateCloudUI();
+        ref.set({
+          tasks: persisted.tasks || [],
+          comments: persisted.comments || [],
+          papers: persisted.papers || [],
+          updatedAt: Date.now()
+        }).then(() => {
+          state.syncStatus = 'synced';
+          updateCloudUI();
+        }).catch(() => {
+          state.syncStatus = 'error';
+          updateCloudUI();
+        });
+      }
+
+      function save() {
+        writeStorage(persisted);
+        if (!applyingRemote && currentUser) {
+          clearTimeout(cloudSyncTimer);
+          state.syncStatus = 'saving';
+          updateCloudUI();
+          cloudSyncTimer = setTimeout(pushToCloudImmediate, 400);
+        }
+      }
+
+      function startRealtimeSync() {
+        if (unsubscribeSnapshot) {
+          unsubscribeSnapshot();
+          unsubscribeSnapshot = null;
+        }
+        const ref = getUserDocRef();
+        if (!ref) return;
+
+        unsubscribeSnapshot = ref.onSnapshot((doc) => {
+          if (!doc.exists) {
+            // First time this account logs in — upload current local data
+            pushToCloudImmediate();
+            return;
+          }
+          const data = doc.data();
+          if (data && Array.isArray(data.tasks) && Array.isArray(data.comments)) {
+            applyingRemote = true;
+            persisted = {
+              tasks: data.tasks,
+              comments: data.comments,
+              papers: Array.isArray(data.papers) ? data.papers : []
+            };
+            writeStorage(persisted);
+            state.syncStatus = 'synced';
+            renderAll();
+            updateCloudUI();
+            applyingRemote = false;
+          }
+        }, () => {
+          state.syncStatus = 'error';
+          updateCloudUI();
+        });
+      }
+
+      if (firebaseReady && fbAuth) {
+        fbAuth.onAuthStateChanged((user) => {
+          currentUser = user || null;
+          if (currentUser) {
+            state.syncStatus = 'synced';
+            updateCloudUI();
+            startRealtimeSync();
+          } else {
+            if (unsubscribeSnapshot) {
+              unsubscribeSnapshot();
+              unsubscribeSnapshot = null;
+            }
+            state.syncStatus = 'offline';
+            updateCloudUI();
+          }
+        });
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        document.getElementById('toastText').textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, 3200);
+      }
+
+      function openConfirm(title, message, okLabel, onOk) {
+        document.getElementById('confirmTitle').textContent = title;
+        document.getElementById('confirmMessage').textContent = message;
+        document.getElementById('confirmOkBtn').textContent = okLabel || 'ඔව්, මකන්න';
+        confirmCallback = onOk;
+        document.getElementById('confirmModal').classList.remove('hidden');
+      }
+
+      function closeConfirm() {
+        confirmCallback = null;
+        document.getElementById('confirmModal').classList.add('hidden');
+      }
+
+      function getCategoryMeta(id) {
+        return CATEGORIES.find(c => c.id === id) || CATEGORIES[0];
+      }
+
+      function getCurrentWeekDates() {
+        const start = state.weekStart;
+        const dates = [];
+        for (let i = 0; i < 7; i++) {
+          dates.push(toYMD(addDays(start, i)));
+        }
+        return dates;
+      }
+
+      function getDaysSinceLastComment() {
+        const realOrAny = persisted.comments;
+        if (!realOrAny.length) return null;
+        const latest = realOrAny.reduce((max, c) => (c.createdAt > max ? c.createdAt : max), 0);
+        return Math.floor((Date.now() - latest) / (24 * 60 * 60 * 1000));
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      // Auth Modal Logic
+      function setAuthMode(mode) {
+        authMode = mode;
+        const isLogin = mode === 'login';
+        document.getElementById('authTabLogin').className = isLogin
+          ? 'py-1.5 rounded-lg font-medium bg-white text-slate-900 shadow-sm'
+          : 'py-1.5 rounded-lg font-medium text-slate-600';
+        document.getElementById('authTabSignup').className = !isLogin
+          ? 'py-1.5 rounded-lg font-medium bg-white text-slate-900 shadow-sm'
+          : 'py-1.5 rounded-lg font-medium text-slate-600';
+        document.getElementById('authSubmitBtn').textContent = isLogin ? 'Login වෙන්න' : 'Account එක හදන්න';
+        document.getElementById('authErrorMsg').classList.add('hidden');
+      }
+
+      function openAuthModal() {
+        document.getElementById('authErrorMsg').classList.add('hidden');
+        document.getElementById('authModal').classList.remove('hidden');
+        refreshIcons();
+      }
+
+      function closeAuthModal() {
+        document.getElementById('authModal').classList.add('hidden');
+      }
+
+      function showAuthError(err) {
+        const box = document.getElementById('authErrorMsg');
+        let msg = 'Login වෙන්න බැරි වුණා. ආයෙත් try කරන්න.';
+        if (err && err.code) {
+          if (err.code === 'auth/invalid-credential' || err.code === 'auth/wrong-password' || err.code === 'auth/user-not-found') {
+            msg = 'Email හෝ Password වැරදියි. Account එකක් නැත්නම් "Create Account" තෝරන්න.';
+          } else if (err.code === 'auth/email-already-in-use') {
+            msg = 'මේ Email එකෙන් account එකක් දැනටමත් තියෙනවා. "Login" තෝරන්න.';
+          } else if (err.code === 'auth/weak-password') {
+            msg = 'Password එක අවම වශයෙන් අකුරු 6ක්වත් විය යුතුයි.';
+          } else if (err.code === 'auth/operation-not-allowed') {
+            msg = 'Firebase Authentication වල මේ sign-in ක්‍රමය Enable කරලා නෑ.';
+          } else if (err.code === 'auth/unauthorized-domain') {
+            msg = 'Firebase Authentication → Settings → Authorized domains වලට මේ website domain එක add කරන්න.';
+          } else if (err.code === 'auth/popup-blocked') {
+            msg = 'Popup එක block වෙලා. Email/Password වලින් login වෙන්න.';
+          }
+        }
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+
+      // Render Tabs
+      function switchTab(tab) {
+        state.activeTab = tab;
+        ['week', 'papers', 'review', 'data'].forEach(t => {
+          const sec = document.getElementById('view-' + t);
+          if (t === tab) sec.classList.remove('hidden');
+          else sec.classList.add('hidden');
+        });
+
+        const addLabel = document.getElementById('headerAddLabel');
+        if (addLabel) {
+          addLabel.textContent = tab === 'papers' ? 'ලකුණු එක් කරන්න' : 'වැඩක් එක් කරන්න';
+        }
+
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'tab-btn relative whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 border-blue-600 text-blue-600 flex items-center gap-1.5'
+            : 'tab-btn relative whitespace-nowrap px-3.5 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800 flex items-center gap-1.5';
+        });
+
+        document.querySelectorAll('.tab-btn-mob').forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.className = active
+            ? 'tab-btn-mob relative flex flex-col items-center gap-0.5 text-blue-600 px-3 py-1'
+            : 'tab-btn-mob relative flex flex-col items-center gap-0.5 text-slate-500 px-3 py-1';
+        });
+
+        renderAll();
+      }
+
+      // Render Week Score & Mini Category Stats
+      function renderScoreCard(weekTasks) {
+        const start = state.weekStart;
+        const end = addDays(start, 6);
+        const startStr = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const endStr = end.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        document.getElementById('weekRangeLabel').textContent = `${startStr} – ${endStr}`;
+
+        const total = weekTasks.length;
+        const done = weekTasks.filter(t => t.done).length;
+        const score = total > 0 ? Math.round((done / total) * 100) : 0;
+
+        document.getElementById('weeklyScoreValue').textContent = String(score);
+        document.getElementById('weeklyCompletedRatio').textContent = `${done} / ${total} done`;
+        document.getElementById('weeklyProgressBar').style.width = `${score}%`;
+
+        let hint = 'වැඩ එක් කරන්න';
+        if (total > 0) {
+          if (score === 100) hint = 'සුපිරි! සතියේ වැඩ ඔක්කොම ඉවරයි';
+          else if (score >= 70) hint = 'හොඳ ප්‍රගතියක්!';
+          else if (score >= 40) hint = 'තව ටිකයි, කරගෙන යමු';
+          else hint = 'පටන් ගමු!';
+        }
+        document.getElementById('weeklyScoreHint').textContent = hint;
+
+        const grid = document.getElementById('categorySummaryGrid');
+        grid.innerHTML = CATEGORIES.map(cat => {
+          const catTasks = weekTasks.filter(t => t.category === cat.id);
+          const catDone = catTasks.filter(t => t.done).length;
+          const allDone = catTasks.length > 0 && catDone === catTasks.length;
+          return `
+            <button type="button" data-cat-jump="${cat.id}" class="flex flex-col items-center p-1.5 rounded-xl border ${allDone ? 'bg-blue-50 border-blue-200' : 'bg-slate-50/70 border-slate-100'} hover:border-blue-300 transition">
+              <i data-lucide="${cat.icon}" class="w-3.5 h-3.5 ${allDone ? 'text-blue-600' : 'text-slate-500'} mb-0.5"></i>
+              <span class="text-[10px] font-medium text-slate-600 truncate max-w-full">${cat.short}</span>
+              <span class="text-[10px] font-semibold ${allDone ? 'text-blue-700' : 'text-slate-800'}">${catDone}/${catTasks.length}</span>
+            </button>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-cat-jump]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const cat = btn.dataset.catJump;
+            state.selectedCategory = state.selectedCategory === cat ? 'all' : cat;
+            renderWeek();
+          });
+        });
+      }
+
+      // Render Upcoming 3 Days Strip
+      function renderUpcoming() {
+        const days = [
+          { ymd: toYMD(new Date()), label: 'අද' },
+          { ymd: toYMD(addDays(new Date(), 1)), label: 'හෙට' },
+          { ymd: toYMD(addDays(new Date(), 2)), label: 'අනිද්දා' }
+        ];
+
+        const container = document.getElementById('upcomingCards');
+        container.innerHTML = days.map(d => {
+          const dayTasks = persisted.tasks.filter(t => t.date === d.ymd);
+          const pending = dayTasks.filter(t => !t.done).length;
+          const isSelected = state.selectedDay === d.ymd;
+          return `
+            <button type="button" data-upcoming-day="${d.ymd}" class="text-left p-2.5 sm:p-3 rounded-xl border transition ${isSelected ? 'bg-blue-600 border-blue-600 text-white shadow-sm' : 'bg-white border-slate-200 hover:border-blue-300 text-slate-900'}">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold">${d.label}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full font-semibold ${isSelected ? 'bg-white/20 text-white' : (pending > 0 ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-500')}">${pending}</span>
+              </div>
+              <div class="text-[10px] ${isSelected ? 'text-blue-100' : 'text-slate-400'} mt-0.5">${formatShortDate(d.ymd)}</div>
+              <div class="text-[11px] ${isSelected ? 'text-white/95' : 'text-slate-600'} mt-1.5 truncate">
+                ${dayTasks.length === 0 ? 'වැඩ නෑ' : escapeHtml(dayTasks.find(t => !t.done)?.title || 'ඔක්කොම ඉවරයි')}
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-upcoming-day]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const ymd = btn.dataset.upcomingDay;
+            state.selectedDay = state.selectedDay === ymd ? null : ymd;
+            renderWeek();
+          });
+        });
+
+        const clearBtn = document.getElementById('clearDayFilterBtn');
+        if (state.selectedDay) clearBtn.classList.remove('hidden');
+        else clearBtn.classList.add('hidden');
+      }
+
+      // Render Category Chips
+      function renderCategoryChips() {
+        const container = document.getElementById('categoryChips');
+        const allChip = `<button type="button" data-cat-filter="all" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium border transition ${state.selectedCategory === 'all' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">සියල්ල</button>`;
+        const chips = CATEGORIES.map(cat => {
+          const active = state.selectedCategory === cat.id;
+          return `<button type="button" data-cat-filter="${cat.id}" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+            <i data-lucide="${cat.icon}" class="w-3 h-3"></i>
+            ${cat.label}
+          </button>`;
+        }).join('');
+
+        container.innerHTML = allChip + chips;
+        container.querySelectorAll('[data-cat-filter]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.selectedCategory = btn.dataset.catFilter;
+            renderWeek();
+          });
+        });
+      }
+
+      // Review Alert Badges
+      function updateReviewAlerts() {
+        const daysSince = getDaysSinceLastComment();
+        const isDue = daysSince === null || daysSince >= 3;
+
+        const deskBadge = document.getElementById('reviewDueBadgeDesk');
+        const mobBadge = document.getElementById('reviewDueBadgeMob');
+        const banner = document.getElementById('reviewAlertBanner');
+        const badge = document.getElementById('daysSinceCommentBadge');
+
+        if (isDue) {
+          deskBadge.classList.remove('hidden');
+          mobBadge.classList.remove('hidden');
+          if (state.activeTab === 'week') banner.classList.remove('hidden');
+          document.getElementById('reviewAlertText').textContent = daysSince === null
+            ? 'පළවෙනි දවස් 3 රිවීව් comment එක දාන්න.'
+            : `අන්තිම comment එකට දවස් ${daysSince}ක් ගිහින්.`;
+          badge.textContent = daysSince === null ? 'Due Now' : `දවස් ${daysSince}කට පසු`;
+          badge.className = 'shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-blue-600 text-white';
+        } else {
+          deskBadge.classList.add('hidden');
+          mobBadge.classList.add('hidden');
+          banner.classList.add('hidden');
+          badge.textContent = `ඊළඟට දවස් ${3 - daysSince}කින්`;
+          badge.className = 'shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-100';
+        }
+      }
+
+      // Render Week Tab
+      function renderWeek() {
+        const weekDates = getCurrentWeekDates();
+        const weekTasks = persisted.tasks.filter(t => weekDates.includes(t.date));
+        renderScoreCard(weekTasks);
+        renderUpcoming();
+        renderCategoryChips();
+        updateReviewAlerts();
+
+        let list = state.selectedDay
+          ? persisted.tasks.filter(t => t.date === state.selectedDay)
+          : [...weekTasks];
+
+        if (state.selectedCategory !== 'all') {
+          list = list.filter(t => t.category === state.selectedCategory);
+        }
+        if (state.selectedStatus === 'pending') {
+          list = list.filter(t => !t.done);
+        } else if (state.selectedStatus === 'done') {
+          list = list.filter(t => t.done);
+        }
+
+        list.sort((a, b) => {
+          if (a.done !== b.done) return a.done ? 1 : -1;
+          if (a.date !== b.date) return a.date.localeCompare(b.date);
+          return (a.time || '99:99').localeCompare(b.time || '99:99');
+        });
+
+        document.getElementById('visibleCountLabel').textContent = `${list.length} items`;
+
+        const container = document.getElementById('taskList');
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div class="border border-dashed border-slate-200 rounded-2xl py-10 px-4 text-center bg-slate-50/50">
+              <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-2">
+                <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-medium text-slate-700">මෙතන තාම වැඩ නෑ</p>
+              <p class="text-xs text-slate-500 mt-0.5">උඩ තියෙන <strong>Add</strong> button එකෙන් සතියේ වැඩක් එක් කරන්න.</p>
+            </div>
+          `;
+        } else {
+          container.innerHTML = list.map(task => {
+            const cat = getCategoryMeta(task.category);
+            const dayTag = formatDayName(task.date);
+            return `
+              <div class="group bg-white border ${task.done ? 'border-slate-100 bg-slate-50/40' : 'border-slate-200 hover:border-blue-200'} rounded-2xl p-3 flex items-start gap-3 transition">
+                <button type="button" data-toggle="${task.id}" aria-label="Toggle task" class="check-btn mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${task.done ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-300 hover:border-blue-500 text-transparent'}">
+                  <i data-lucide="check" class="w-3.5 h-3.5 stroke-[3]"></i>
+                </button>
+                <div class="flex-1 min-w-0">
+                  <div class="text-sm font-medium text-slate-900 leading-snug ${task.done ? 'task-done-title' : ''}">${escapeHtml(task.title)}</div>
+                  <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">
+                      <i data-lucide="${cat.icon}" class="w-2.5 h-2.5"></i>
+                      ${cat.label}
+                    </span>
+                    <span class="text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">${dayTag} · ${formatShortDate(task.date)}</span>
+                    ${task.time ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600"><i data-lucide="bell" class="w-2.5 h-2.5 text-blue-500"></i>${escapeHtml(task.time)}</span>` : ''}
+                  </div>
+                  ${task.note ? `<p class="text-xs text-slate-500 mt-1.5 break-words">${escapeHtml(task.note)}</p>` : ''}
+                </div>
+                <div class="flex items-center gap-0.5 shrink-0">
+                  <button type="button" data-edit="${task.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button type="button" data-delete="${task.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Delete">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          container.querySelectorAll('[data-toggle]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const t = persisted.tasks.find(x => x.id === btn.dataset.toggle);
+              if (t) {
+                t.done = !t.done;
+                save();
+                renderWeek();
+              }
+            });
+          });
+
+          container.querySelectorAll('[data-edit]').forEach(btn => {
+            btn.addEventListener('click', () => openTaskModal(btn.dataset.edit));
+          });
+
+          container.querySelectorAll('[data-delete]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const t = persisted.tasks.find(x => x.id === btn.dataset.delete);
+              if (!t) return;
+              openConfirm('වැඩේ මකන්නද?', `"${t.title}" ලැයිස්තුවෙන් ඉවත් කරන්නද?`, 'මකන්න', () => {
+                persisted.tasks = persisted.tasks.filter(x => x.id !== t.id);
+                save();
+                renderWeek();
+                showToast('වැඩේ ඉවත් කළා');
+              });
+            });
+          });
+        }
+
+        document.querySelectorAll('.status-btn').forEach(btn => {
+          const active = btn.dataset.status === state.selectedStatus;
+          btn.className = active
+            ? 'status-btn px-2.5 py-1 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+            : 'status-btn px-2.5 py-1 rounded-md font-medium text-slate-600';
+        });
+
+        const hasSamples = persisted.tasks.some(t => t.sample) || persisted.comments.some(c => c.sample) || persisted.papers.some(p => p.sample);
+        const sampleBanner = document.getElementById('sampleDataBanner');
+        if (hasSamples) sampleBanner.classList.remove('hidden');
+        else sampleBanner.classList.add('hidden');
+
+        refreshIcons();
+      }
+
+      // Render Paper Marks Tab
+      function renderPapers() {
+        const subject = state.paperSubject;
+        const cfg = SUBJECT_CONFIG[subject];
+
+        document.querySelectorAll('.subject-btn').forEach(btn => {
+          const active = btn.dataset.subject === subject;
+          btn.className = active
+            ? 'subject-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-medium bg-white text-blue-600 shadow-sm transition'
+            : 'subject-btn py-2 px-2 rounded-xl text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-800 transition';
+        });
+
+        document.getElementById('paperSubjectHeading').textContent = cfg.name;
+        document.getElementById('paperStructureCaption').textContent = cfg.caption;
+        document.getElementById('officialSchemeBox').innerHTML = cfg.schemeHtml;
+
+        if (!cfg.seriesOptions.some(o => o.id === state.paperSeries)) {
+          state.paperSeries = 'total';
+        }
+
+        const chipsContainer = document.getElementById('chartSeriesChips');
+        chipsContainer.innerHTML = cfg.seriesOptions.map(opt => {
+          const active = state.paperSeries === opt.id;
+          return `<button type="button" data-series="${opt.id}" class="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-medium border transition ${active ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${opt.label}</button>`;
+        }).join('');
+        chipsContainer.querySelectorAll('[data-series]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.paperSeries = btn.dataset.series;
+            renderPapers();
+          });
+        });
+
+        document.querySelectorAll('.range-btn').forEach(btn => {
+          const active = btn.dataset.range === state.paperRange;
+          btn.className = active
+            ? 'range-btn px-2 py-0.5 rounded-md font-medium bg-white text-slate-900 shadow-sm'
+            : 'range-btn px-2 py-0.5 rounded-md font-medium text-slate-600';
+        });
+
+        let subjectPapers = persisted.papers
+          .filter(p => p.subject === subject)
+          .sort((a, b) => a.date.localeCompare(b.date));
+
+        if (state.paperRange === '7m') {
+          const cutoff = toYMD(addDays(new Date(), -215));
+          subjectPapers = subjectPapers.filter(p => p.date >= cutoff);
+        }
+
+        const metricKey = state.paperSeries === 'all' ? 'total' : state.paperSeries;
+        const statValues = subjectPapers.map(p => {
+          const s = calcPaperStats(subject, p.marks);
+          if (subject === 'maths') {
+            if (metricKey === 'pure') return s.pure;
+            if (metricKey === 'applied') return s.applied;
+            if (metricKey === 'short') return s.shortPct;
+            if (metricKey === 'essay') return s.essayPct;
+            return s.total;
+          } else {
+            if (metricKey === 'mcq') return s.mcqPct;
+            if (metricKey === 'structured') return s.structuredPct;
+            if (metricKey === 'essay') return s.essayPct;
+            return s.total;
+          }
+        }).filter(v => isNum(v));
+
+        if (statValues.length > 0) {
+          const latest = statValues[statValues.length - 1];
+          const avg = round1(statValues.reduce((a, b) => a + b, 0) / statValues.length);
+          const best = Math.max(...statValues);
+          document.getElementById('paperLatestStat').textContent = `${latest}%`;
+          document.getElementById('paperAvgStat').textContent = `${avg}%`;
+          document.getElementById('paperBestStat').textContent = `${best}%`;
+        } else {
+          document.getElementById('paperLatestStat').textContent = '—';
+          document.getElementById('paperAvgStat').textContent = '—';
+          document.getElementById('paperBestStat').textContent = '—';
+        }
+
+        const labels = subjectPapers.map(p => `${formatShortDate(p.date)}`);
+        const paperNames = subjectPapers.map(p => p.name);
+        let datasets = [];
+
+        function makeLine(label, data, color, dashed) {
+          return {
+            label,
+            data,
+            borderColor: color,
+            backgroundColor: color + '18',
+            borderWidth: dashed ? 2 : 2.5,
+            borderDash: dashed ? [5, 4] : [],
+            tension: 0.32,
+            spanGaps: true,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            pointBackgroundColor: '#FFFFFF',
+            pointBorderColor: color,
+            pointBorderWidth: 2,
+            fill: !dashed && datasets.length === 0
+          };
+        }
+
+        if (subject === 'maths') {
+          const sTotal = subjectPapers.map(p => calcPaperStats('maths', p.marks).total);
+          const sPure = subjectPapers.map(p => calcPaperStats('maths', p.marks).pure);
+          const sApplied = subjectPapers.map(p => calcPaperStats('maths', p.marks).applied);
+          const sShort = subjectPapers.map(p => calcPaperStats('maths', p.marks).shortPct);
+          const sEssay = subjectPapers.map(p => calcPaperStats('maths', p.marks).essayPct);
+
+          if (state.paperSeries === 'total') datasets.push(makeLine('Total /100', sTotal, '#2563EB', false));
+          else if (state.paperSeries === 'pure') datasets.push(makeLine('Pure (Paper I)', sPure, '#2563EB', false));
+          else if (state.paperSeries === 'applied') datasets.push(makeLine('Applied (Paper II)', sApplied, '#0EA5E9', false));
+          else if (state.paperSeries === 'short') datasets.push(makeLine('Short Qs (Part A %)', sShort, '#1D4ED8', false));
+          else if (state.paperSeries === 'essay') datasets.push(makeLine('Essay (Part B %)', sEssay, '#475569', false));
+          else {
+            datasets.push(makeLine('Total /100', sTotal, '#2563EB', false));
+            datasets.push(makeLine('Pure (I)', sPure, '#0EA5E9', true));
+            datasets.push(makeLine('Applied (II)', sApplied, '#64748B', true));
+            datasets.push(makeLine('Short Qs %', sShort, '#3B82F6', true));
+            datasets.push(makeLine('Essay %', sEssay, '#94A3B8', true));
+          }
+        } else {
+          const sTotal = subjectPapers.map(p => calcPaperStats(subject, p.marks).total);
+          const sMcq = subjectPapers.map(p => calcPaperStats(subject, p.marks).mcqPct);
+          const sStr = subjectPapers.map(p => calcPaperStats(subject, p.marks).structuredPct);
+          const sEss = subjectPapers.map(p => calcPaperStats(subject, p.marks).essayPct);
+
+          if (state.paperSeries === 'total') datasets.push(makeLine('Total /100', sTotal, '#2563EB', false));
+          else if (state.paperSeries === 'mcq') datasets.push(makeLine('MCQ %', sMcq, '#2563EB', false));
+          else if (state.paperSeries === 'structured') datasets.push(makeLine('Structured %', sStr, '#0EA5E9', false));
+          else if (state.paperSeries === 'essay') datasets.push(makeLine('Essay %', sEss, '#475569', false));
+          else {
+            datasets.push(makeLine('Total /100', sTotal, '#2563EB', false));
+            datasets.push(makeLine('MCQ %', sMcq, '#0EA5E9', true));
+            datasets.push(makeLine('Structured %', sStr, '#64748B', true));
+            datasets.push(makeLine('Essay %', sEss, '#94A3B8', true));
+          }
+        }
+
+        const hasAnyPoint = datasets.some(ds => ds.data.some(v => isNum(v)));
+        const emptyEl = document.getElementById('chartEmptyState');
+        const canvas = document.getElementById('marksLineChart');
+
+        if (!hasAnyPoint || typeof Chart === 'undefined') {
+          emptyEl.classList.remove('hidden');
+          if (marksChartInstance) {
+            marksChartInstance.destroy();
+            marksChartInstance = null;
+          }
+        } else {
+          emptyEl.classList.add('hidden');
+          if (marksChartInstance) marksChartInstance.destroy();
+          marksChartInstance = new Chart(canvas.getContext('2d'), {
+            type: 'line',
+            data: { labels, datasets },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: {
+                  display: state.paperSeries === 'all',
+                  position: 'bottom',
+                  labels: { boxWidth: 10, font: { size: 10 }, color: '#475569' }
+                },
+                tooltip: {
+                  backgroundColor: '#0F172A',
+                  titleFont: { size: 11 },
+                  bodyFont: { size: 11 },
+                  padding: 10,
+                  callbacks: {
+                    title: (items) => {
+                      const idx = items[0].dataIndex;
+                      return `${paperNames[idx]} (${labels[idx]})`;
+                    },
+                    label: (item) => `${item.dataset.label}: ${item.parsed.y}%`
+                  }
+                }
+              },
+              scales: {
+                y: {
+                  min: 0,
+                  max: 100,
+                  ticks: { stepSize: 20, font: { size: 10 }, color: '#64748B', callback: v => v + '%' },
+                  grid: { color: '#F1F5F9' }
+                },
+                x: {
+                  ticks: { font: { size: 10 }, color: '#64748B' },
+                  grid: { display: false }
+                }
+              }
+            }
+          });
+        }
+
+        const listDesc = [...subjectPapers].sort((a, b) => b.date.localeCompare(a.date));
+        document.getElementById('paperCountLabel').textContent = `${listDesc.length} papers`;
+        const listEl = document.getElementById('paperList');
+
+        if (listDesc.length === 0) {
+          listEl.innerHTML = `
+            <div class="border border-dashed border-slate-200 rounded-2xl py-8 px-4 text-center bg-slate-50/50">
+              <p class="text-sm font-medium text-slate-700">${cfg.name} ලකුණු තාම නෑ</p>
+              <p class="text-xs text-slate-500 mt-0.5">උඩ <strong>ලකුණු දාන්න</strong> button එකෙන් ලකුණු save කරගන්න.</p>
+            </div>
+          `;
+        } else {
+          listEl.innerHTML = listDesc.map(p => {
+            const st = calcPaperStats(subject, p.marks);
+            const m = p.marks || {};
+            let badges = '';
+            if (subject === 'physics') {
+              if (isNum(m.mcq)) badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">MCQ: ${m.mcq}/50</span>`;
+              if (isNum(m.structured)) badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Str: ${m.structured}/80</span>`;
+              if (isNum(m.essay)) badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Essay: ${m.essay}/120</span>`;
+            } else if (subject === 'chemistry') {
+              if (isNum(m.mcq)) badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">MCQ: ${m.mcq}/50</span>`;
+              if (isNum(m.structured)) badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Str: ${m.structured}/400</span>`;
+              if (isNum(m.essay)) badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Essay: ${m.essay}/600</span>`;
+            } else {
+              if (isNum(m.pureA) || isNum(m.pureB)) {
+                badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-100">Pure: ${isNum(m.pureA) ? m.pureA : '—'}/250 + ${isNum(m.pureB) ? m.pureB : '—'}/750${isNum(st.pure) ? ' = ' + st.pure : ''}</span>`;
+              }
+              if (isNum(m.appliedA) || isNum(m.appliedB)) {
+                badges += `<span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-700">Applied: ${isNum(m.appliedA) ? m.appliedA : '—'}/250 + ${isNum(m.appliedB) ? m.appliedB : '—'}/750${isNum(st.applied) ? ' = ' + st.applied : ''}</span>`;
+              }
+            }
+
+            return `
+              <div class="bg-white border border-slate-200 hover:border-blue-200 rounded-2xl p-3.5 transition">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-semibold text-slate-900">${escapeHtml(p.name)}</span>
+                      <span class="text-[11px] text-slate-400">${formatShortDate(p.date)}</span>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${isNum(st.total) ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}">
+                      ${isNum(st.total) ? st.total + ' / 100' : 'Partial'}
+                    </span>
+                    <button type="button" data-edit-paper="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50" title="Edit">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button type="button" data-del-paper="${p.id}" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50" title="Delete">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 mt-2">${badges}</div>
+                ${p.note ? `<p class="text-xs text-slate-500 mt-1.5 break-words">${escapeHtml(p.note)}</p>` : ''}
+              </div>
+            `;
+          }).join('');
+
+          listEl.querySelectorAll('[data-edit-paper]').forEach(btn => {
+            btn.addEventListener('click', () => openPaperModal(btn.dataset.editPaper));
+          });
+          listEl.querySelectorAll('[data-del-paper]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const p = persisted.papers.find(x => x.id === btn.dataset.delPaper);
+              if (!p) return;
+              openConfirm('Paper ලකුණු මකන්නද?', `"${p.name}" (${cfg.name}) ඉවත් කරන්නද?`, 'මකන්න', () => {
+                persisted.papers = persisted.papers.filter(x => x.id !== p.id);
+                save();
+                renderPapers();
+                showToast('Paper ලකුණු ඉවත් කළා');
+              });
+            });
+          });
+        }
+
+        refreshIcons();
+      }
+
+      // Paper Modal Builder
+      function renderPaperModalFields(subject, existingMarks) {
+        const cfg = SUBJECT_CONFIG[subject];
+        const m = existingMarks || {};
+        const container = document.getElementById('paperDynamicFields');
+
+        if (subject === 'maths') {
+          container.innerHTML = cfg.groups.map(g => `
+            <div class="border border-slate-200 rounded-xl p-3 space-y-2.5 bg-slate-50/40">
+              <div class="text-xs font-semibold text-slate-800">${g.title}</div>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${g.fields.map(f => `
+                  <div>
+                    <label for="pm_${f.key}" class="block text-[11px] font-medium text-slate-600 mb-1">${f.label} <span class="text-slate-400">/${f.max}</span></label>
+                    <input id="pm_${f.key}" type="number" min="0" max="${f.max}" step="any" value="${isNum(m[f.key]) ? m[f.key] : ''}" placeholder="0–${f.max}" class="paper-mark-input w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `).join('');
+        } else {
+          container.innerHTML = cfg.fields.map(f => `
+            <div>
+              <label for="pm_${f.key}" class="block text-xs font-medium text-slate-700 mb-1">${f.label} <span class="text-slate-400">(/${f.max})</span></label>
+              <input id="pm_${f.key}" type="number" min="0" max="${f.max}" step="any" value="${isNum(m[f.key]) ? m[f.key] : ''}" placeholder="0–${f.max}" class="paper-mark-input w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500" />
+            </div>
+          `).join('');
+        }
+
+        container.querySelectorAll('.paper-mark-input').forEach(inp => {
+          inp.addEventListener('input', updatePaperModalPreview);
+        });
+        updatePaperModalPreview();
+      }
+
+      function readPaperModalMarks(subject) {
+        if (subject === 'physics') {
+          return {
+            mcq: parseOptionalNum(document.getElementById('pm_mcq')?.value, 50),
+            structured: parseOptionalNum(document.getElementById('pm_structured')?.value, 80),
+            essay: parseOptionalNum(document.getElementById('pm_essay')?.value, 120)
+          };
+        }
+        if (subject === 'chemistry') {
+          return {
+            mcq: parseOptionalNum(document.getElementById('pm_mcq')?.value, 50),
+            structured: parseOptionalNum(document.getElementById('pm_structured')?.value, 400),
+            essay: parseOptionalNum(document.getElementById('pm_essay')?.value, 600)
+          };
+        }
+        return {
+          pureA: parseOptionalNum(document.getElementById('pm_pureA')?.value, 250),
+          pureB: parseOptionalNum(document.getElementById('pm_pureB')?.value, 750),
+          appliedA: parseOptionalNum(document.getElementById('pm_appliedA')?.value, 250),
+          appliedB: parseOptionalNum(document.getElementById('pm_appliedB')?.value, 750)
+        };
+      }
+
+      function updatePaperModalPreview() {
+        const subject = state.paperSubject;
+        const marks = readPaperModalMarks(subject);
+        const st = calcPaperStats(subject, marks);
+        const el = document.getElementById('paperCalcTotal');
+        if (isNum(st.total)) el.textContent = `${st.total} / 100`;
+        else if (subject === 'maths' && (isNum(st.pure) || isNum(st.applied))) {
+          el.textContent = isNum(st.pure) ? `Pure: ${st.pure}/100` : `Applied: ${st.applied}/100`;
+        } else el.textContent = '— / 100';
+      }
+
+      function openPaperModal(editId) {
+        const subject = state.paperSubject;
+        const cfg = SUBJECT_CONFIG[subject];
+        document.getElementById('paperForm').reset();
+        document.getElementById('paperModalSub').textContent = `${cfg.name} · Doenets A/L Marking Structure`;
+
+        if (editId) {
+          const p = persisted.papers.find(x => x.id === editId);
+          if (!p) return;
+          document.getElementById('editPaperId').value = p.id;
+          document.getElementById('paperModalTitle').textContent = 'Paper ලකුණු Edit කරන්න';
+          document.getElementById('savePaperBtn').textContent = 'Update කරන්න';
+          document.getElementById('paperNameInput').value = p.name;
+          document.getElementById('paperDateInput').value = p.date;
+          document.getElementById('paperNoteInput').value = p.note || '';
+          renderPaperModalFields(subject, p.marks);
+        } else {
+          document.getElementById('editPaperId').value = '';
+          document.getElementById('paperModalTitle').textContent = 'Paper ලකුණු එක් කරන්න';
+          document.getElementById('savePaperBtn').textContent = 'Save කරන්න';
+          document.getElementById('paperDateInput').value = toYMD(new Date());
+          renderPaperModalFields(subject, null);
+        }
+
+        document.getElementById('paperModal').classList.remove('hidden');
+        refreshIcons();
+        setTimeout(() => document.getElementById('paperNameInput').focus(), 60);
+      }
+
+      function closePaperModal() {
+        document.getElementById('paperModal').classList.add('hidden');
+      }
+
+      // Render Comments Tab
+      function renderComments() {
+        updateReviewAlerts();
+        const list = [...persisted.comments].sort((a, b) => b.createdAt - a.createdAt);
+        document.getElementById('commentCountLabel').textContent = `${list.length} comments`;
+
+        const container = document.getElementById('commentList');
+        if (list.length === 0) {
+          container.innerHTML = `
+            <div class="border border-dashed border-slate-200 rounded-2xl py-10 px-4 text-center bg-slate-50/50">
+              <p class="text-sm font-medium text-slate-700">තාම Comments නෑ</p>
+              <p class="text-xs text-slate-500 mt-0.5">පසුගිය දවස් 3 කොහොමද කියලා උඩ box එකේ ලියන්න.</p>
+            </div>
+          `;
+        } else {
+          container.innerHTML = list.map(c => {
+            const m = MOODS[c.mood] || MOODS.ok;
+            return `
+              <div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-start gap-3">
+                <div class="w-8 h-8 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-xs font-semibold flex items-center justify-center shrink-0">Me</div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-xs font-semibold text-slate-900">ඔයා</span>
+                      <span class="text-[11px] text-slate-400 truncate">${formatDateTime(c.createdAt)}</span>
+                      <span class="text-[10px] font-medium px-2 py-0.5 rounded-full border ${m.cls}">${m.label}</span>
+                    </div>
+                    <button type="button" data-del-comment="${c.id}" class="p-1 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 shrink-0" title="Delete comment">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                  <p class="text-sm text-slate-700 mt-1.5 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(c.text)}</p>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          container.querySelectorAll('[data-del-comment]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              openConfirm('Comment එක මකන්නද?', 'මේ comment එක සම්පූර්ණයෙන්ම ඉවත් වේ.', 'මකන්න', () => {
+                persisted.comments = persisted.comments.filter(c => c.id !== btn.dataset.delComment);
+                save();
+                renderComments();
+                showToast('Comment එක මැකුවා');
+              });
+            });
+          });
+        }
+
+        document.querySelectorAll('.mood-btn').forEach(btn => {
+          const active = btn.dataset.mood === state.selectedMood;
+          btn.className = active
+            ? 'mood-btn px-2.5 py-1 rounded-full text-xs border border-blue-600 bg-blue-50 text-blue-700 font-medium'
+            : 'mood-btn px-2.5 py-1 rounded-full text-xs border border-slate-200 text-slate-600 hover:bg-slate-50';
+        });
+
+        refreshIcons();
+      }
+
+      // Notification Status UI
+      function renderNotifStatus() {
+        const badge = document.getElementById('notifStatusBadge');
+        const dot = document.getElementById('notifDot');
+        if (typeof Notification === 'undefined') {
+          badge.textContent = 'In-App Only';
+          badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+          dot.classList.add('hidden');
+        } else if (Notification.permission === 'granted') {
+          badge.textContent = 'On';
+          badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200';
+          dot.classList.remove('hidden');
+        } else if (Notification.permission === 'denied') {
+          badge.textContent = 'Blocked';
+          badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-red-50 text-red-600';
+          dot.classList.add('hidden');
+        } else {
+          badge.textContent = 'Off';
+          badge.className = 'text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+          dot.classList.add('hidden');
+        }
+      }
+
+      function requestNotifications() {
+        if (typeof Notification === 'undefined') {
+          showToast('මේ browser එකේ system notifications support නෑ; app එක ඇතුළේ alerts එනවා.');
+          return;
+        }
+        Notification.requestPermission().then(res => {
+          renderNotifStatus();
+          if (res === 'granted') showToast('Notifications enable වුණා!');
+          else showToast('Notification permission ලැබුණේ නෑ (in-app alerts වැඩ).');
+        }).catch(() => {
+          showToast('Notification setting එක browser එකෙන් enable කරන්න.');
+        });
+      }
+
+      function triggerNotification(title, body) {
+        showToast(`${title} — ${body}`);
+        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+          try { new Notification(title, { body }); } catch (e) {}
+        }
+      }
+
+      function checkDueReminders() {
+        const now = new Date();
+        const todayYMD = toYMD(now);
+        const nowHHMM = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        let changed = false;
+
+        persisted.tasks.forEach(t => {
+          if (!t.done && !t.notified && t.date === todayYMD && t.time && t.time <= nowHHMM) {
+            t.notified = true;
+            changed = true;
+            triggerNotification('සතියේ වැඩ සිහිකැඳවීම', `${t.title} (${t.time})`);
+          }
+        });
+
+        if (changed) save();
+      }
+
+      // Modal Category Picker
+      function renderModalCategoryPicker() {
+        const container = document.getElementById('modalCategoryPicker');
+        container.innerHTML = CATEGORIES.map(cat => {
+          const active = state.modalCategory === cat.id;
+          return `
+            <button type="button" data-modal-cat="${cat.id}" class="flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-medium transition ${active ? 'bg-blue-50 border-blue-600 text-blue-700' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+              <i data-lucide="${cat.icon}" class="w-3.5 h-3.5 shrink-0"></i>
+              <span class="truncate">${cat.label}</span>
+            </button>
+          `;
+        }).join('');
+
+        container.querySelectorAll('[data-modal-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.modalCategory = btn.dataset.modalCat;
+            renderModalCategoryPicker();
+            refreshIcons();
+          });
+        });
+      }
+
+      function openTaskModal(editId) {
+        const form = document.getElementById('taskForm');
+        form.reset();
+        const idInput = document.getElementById('editTaskId');
+        const titleEl = document.getElementById('taskModalTitle');
+        const saveBtn = document.getElementById('saveTaskBtn');
+
+        if (editId) {
+          const t = persisted.tasks.find(x => x.id === editId);
+          if (!t) return;
+          idInput.value = t.id;
+          titleEl.textContent = 'වැඩේ Edit කරන්න';
+          saveBtn.textContent = 'Update කරන්න';
+          document.getElementById('taskTitleInput').value = t.title;
+          document.getElementById('taskDateInput').value = t.date;
+          document.getElementById('taskTimeInput').value = t.time || '';
+          document.getElementById('taskNoteInput').value = t.note || '';
+          state.modalCategory = t.category;
+        } else {
+          idInput.value = '';
+          titleEl.textContent = 'වැඩක් එක් කරන්න';
+          saveBtn.textContent = 'Save කරන්න';
+          document.getElementById('taskDateInput').value = state.selectedDay || toYMD(new Date());
+          state.modalCategory = state.selectedCategory !== 'all' ? state.selectedCategory : 'class';
+        }
+
+        renderModalCategoryPicker();
+        document.getElementById('taskModal').classList.remove('hidden');
+        refreshIcons();
+        setTimeout(() => document.getElementById('taskTitleInput').focus(), 60);
+      }
+
+      function closeTaskModal() {
+        document.getElementById('taskModal').classList.add('hidden');
+      }
+
+      function renderAll() {
+        renderWeek();
+        if (state.activeTab === 'papers') renderPapers();
+        renderComments();
+        renderNotifStatus();
+        updateCloudUI();
+      }
+
+      // Wire Up Event Listeners
+      document.querySelectorAll('.tab-btn, .tab-btn-mob').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      document.getElementById('openAddModalBtn').addEventListener('click', () => {
+        if (state.activeTab === 'papers') openPaperModal(null);
+        else openTaskModal(null);
+      });
+
+      // Cloud Auth Events
+      document.getElementById('cloudStatusBtn').addEventListener('click', () => {
+        if (currentUser) switchTab('data');
+        else openAuthModal();
+      });
+      document.getElementById('bannerLoginBtn').addEventListener('click', openAuthModal);
+      document.getElementById('settingsLoginBtn').addEventListener('click', openAuthModal);
+      document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuthModal);
+      document.getElementById('skipAuthBtn').addEventListener('click', closeAuthModal);
+      document.getElementById('authModal').addEventListener('click', (e) => {
+        if (e.target.id === 'authModal') closeAuthModal();
+      });
+      document.getElementById('authTabLogin').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('authTabSignup').addEventListener('click', () => setAuthMode('signup'));
+
+      document.getElementById('authForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!fbAuth) {
+          showAuthError({ code: 'offline' });
+          return;
+        }
+        const email = document.getElementById('authEmailInput').value.trim();
+        const pass = document.getElementById('authPassInput').value;
+        document.getElementById('authErrorMsg').classList.add('hidden');
+        const promise = authMode === 'login'
+          ? fbAuth.signInWithEmailAndPassword(email, pass)
+          : fbAuth.createUserWithEmailAndPassword(email, pass);
+
+        promise.then(() => {
+          closeAuthModal();
+          showToast(authMode === 'login' ? 'Cloud Login සාර්ථකයි!' : 'Account එක හැදුණා! Auto-save ON');
+        }).catch(showAuthError);
+      });
+
+      document.getElementById('googleSignInBtn').addEventListener('click', () => {
+        if (!fbAuth) {
+          showAuthError({ code: 'offline' });
+          return;
+        }
+        const provider = new firebase.auth.GoogleAuthProvider();
+        fbAuth.signInWithPopup(provider).then(() => {
+          closeAuthModal();
+          showToast('Google Login සාර්ථකයි!');
+        }).catch(showAuthError);
+      });
+
+      document.getElementById('syncNowBtn').addEventListener('click', () => {
+        if (currentUser) {
+          pushToCloudImmediate();
+          showToast('Cloud එකට Sync කළා');
+        }
+      });
+
+      document.getElementById('signOutBtn').addEventListener('click', () => {
+        if (!fbAuth) return;
+        fbAuth.signOut().then(() => {
+          showToast('Sign out වුණා');
+        });
+      });
+
+      // Task & Paper Modals
+      document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
+      document.getElementById('cancelTaskBtn').addEventListener('click', closeTaskModal);
+      document.getElementById('taskModal').addEventListener('click', (e) => {
+        if (e.target.id === 'taskModal') closeTaskModal();
+      });
+
+      document.getElementById('openPaperModalBtn').addEventListener('click', () => openPaperModal(null));
+      document.getElementById('closePaperModalBtn').addEventListener('click', closePaperModal);
+      document.getElementById('cancelPaperBtn').addEventListener('click', closePaperModal);
+      document.getElementById('paperModal').addEventListener('click', (e) => {
+        if (e.target.id === 'paperModal') closePaperModal();
+      });
+
+      document.querySelectorAll('.subject-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.paperSubject = btn.dataset.subject;
+          state.paperSeries = 'total';
+          renderPapers();
+        });
+      });
+
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.paperRange = btn.dataset.range;
+          renderPapers();
+        });
+      });
+
+      document.getElementById('paperForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const subject = state.paperSubject;
+        const name = document.getElementById('paperNameInput').value.trim();
+        const date = document.getElementById('paperDateInput').value;
+        const note = document.getElementById('paperNoteInput').value.trim();
+        const editId = document.getElementById('editPaperId').value;
+        const marks = readPaperModalMarks(subject);
+
+        const hasValue = Object.values(marks).some(v => isNum(v));
+        if (!name || !date || !hasValue) {
+          showToast('කරුණාකර අඩුම තරමින් එක කොටසකවත් ලකුණු ඇතුළත් කරන්න.');
+          return;
+        }
+
+        if (editId) {
+          const p = persisted.papers.find(x => x.id === editId);
+          if (p) {
+            p.name = name;
+            p.date = date;
+            p.note = note;
+            p.marks = marks;
+            p.sample = false;
+          }
+          showToast('Paper ලකුණු Update කළා');
+        } else {
+          persisted.papers.push({
+            id: genId(),
+            subject,
+            name,
+            date,
+            note,
+            marks,
+            sample: false
+          });
+          showToast('Paper ලකුණු Save කළා!');
+        }
+
+        save();
+        closePaperModal();
+        renderPapers();
+      });
+
+      document.getElementById('confirmCancelBtn').addEventListener('click', closeConfirm);
+      document.getElementById('confirmOkBtn').addEventListener('click', () => {
+        const cb = confirmCallback;
+        closeConfirm();
+        if (cb) cb();
+      });
+      document.getElementById('confirmModal').addEventListener('click', (e) => {
+        if (e.target.id === 'confirmModal') closeConfirm();
+      });
+
+      document.querySelectorAll('.quick-date-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const offset = Number(btn.dataset.offset);
+          document.getElementById('taskDateInput').value = toYMD(addDays(new Date(), offset));
+        });
+      });
+
+      document.getElementById('taskForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const title = document.getElementById('taskTitleInput').value.trim();
+        const date = document.getElementById('taskDateInput').value;
+        const time = document.getElementById('taskTimeInput').value;
+        const note = document.getElementById('taskNoteInput').value.trim();
+        const editId = document.getElementById('editTaskId').value;
+
+        if (!title || !date) return;
+
+        if (editId) {
+          const t = persisted.tasks.find(x => x.id === editId);
+          if (t) {
+            t.title = title;
+            t.category = state.modalCategory;
+            t.date = date;
+            t.time = time;
+            t.note = note;
+            t.notified = false;
+            t.sample = false;
+          }
+          showToast('වැඩේ Update කළා');
+        } else {
+          persisted.tasks.push({
+            id: genId(),
+            title,
+            category: state.modalCategory,
+            date,
+            time,
+            note,
+            done: false,
+            notified: false,
+            sample: false
+          });
+          showToast('අලුත් වැඩක් Save කළා');
+        }
+
+        state.weekStart = getMonday(parseYMD(date));
+        save();
+        closeTaskModal();
+        switchTab('week');
+      });
+
+      document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        state.weekStart = addDays(state.weekStart, -7);
+        state.selectedDay = null;
+        renderWeek();
+      });
+      document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        state.weekStart = addDays(state.weekStart, 7);
+        state.selectedDay = null;
+        renderWeek();
+      });
+      document.getElementById('jumpTodayBtn').addEventListener('click', () => {
+        state.weekStart = getMonday(new Date());
+        state.selectedDay = null;
+        renderWeek();
+      });
+      document.getElementById('clearDayFilterBtn').addEventListener('click', () => {
+        state.selectedDay = null;
+        renderWeek();
+      });
+
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedStatus = btn.dataset.status;
+          renderWeek();
+        });
+      });
+
+      document.getElementById('goToReviewBtn').addEventListener('click', () => switchTab('review'));
+
+      document.getElementById('clearSamplesBtn').addEventListener('click', () => {
+        openConfirm('උදාහරණ දත්ත ඉවත් කරන්නද?', 'ඔයාගේ සැබෑ වැඩ සහ paper ලකුණු පටන් ගන්න උදාහරණ items ටික මකන්නද?', 'ඔව්, ඉවත් කරන්න', () => {
+          persisted.tasks = persisted.tasks.filter(t => !t.sample);
+          persisted.comments = persisted.comments.filter(c => !c.sample);
+          persisted.papers = persisted.papers.filter(p => !p.sample);
+          save();
+          renderAll();
+          showToast('උදාහරණ දත්ත ඉවත් කළා');
+        });
+      });
+
+      document.querySelectorAll('.mood-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedMood = btn.dataset.mood;
+          renderComments();
+        });
+      });
+
+      document.getElementById('commentForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('commentInput');
+        const text = input.value.trim();
+        if (!text) return;
+        persisted.comments.push({
+          id: genId(),
+          text,
+          mood: state.selectedMood,
+          createdAt: Date.now(),
+          sample: false
+        });
+        input.value = '';
+        save();
+        renderComments();
+        showToast('Comment එක Save කළා!');
+      });
+
+      document.getElementById('notifToggleBtn').addEventListener('click', requestNotifications);
+      document.getElementById('enableNotifBtn').addEventListener('click', requestNotifications);
+      document.getElementById('testNotifBtn').addEventListener('click', () => {
+        triggerNotification('FastTrack', 'Notifications නියමෙටම වැඩ කරනවා!');
+      });
+
+      document.getElementById('exportJsonBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(persisted, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `fasttrack-backup-${toYMD(new Date())}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Backup file එක download වුණා');
+      });
+
+      document.getElementById('importJsonInput').addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            if (!parsed || !Array.isArray(parsed.tasks) || !Array.isArray(parsed.comments)) {
+              showToast('වැරදි Backup file එකක්');
+              return;
+            }
+            if (!Array.isArray(parsed.papers)) parsed.papers = [];
+            persisted = parsed;
+            save();
+            renderAll();
+            showToast('Backup දත්ත Restore කළා!');
+          } catch (err) {
+            showToast('Backup file එක කියවන්න බැරි වුණා');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('resetAllBtn').addEventListener('click', () => {
+        openConfirm('සියල්ල Reset කරන්නද?', 'Save වුණු වැඩ, paper ලකුණු සහ comments සියල්ල ඉවත් වේ.', 'Reset කරන්න', () => {
+          persisted = { tasks: [], comments: [], papers: [] };
+          save();
+          renderAll();
+          showToast('සියලු දත්ත ඉවත් කළා');
+        });
+      });
+
+      // Initial render
+      renderAll();
+      checkDueReminders();
+      setInterval(checkDueReminders, 30000);
+    })();
+  </script>
+</body>
+</html>
